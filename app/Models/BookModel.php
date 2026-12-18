@@ -10,12 +10,15 @@ class BookModel extends Model
     protected $primaryKey = 'id';
     protected $returnType = 'array';
     protected $allowedFields = [
-        'judul',
-        'penulis',
-        'isbn',
-        'category_id',
-        'cover',
-        'stok_tersedia',
-    ];
+        'category_id', 
+        'judul', 
+        'penulis', 
+        'isbn', 
+        'tahun', 
+        'sinopsis', 
+        'cover', 
+        'stok_total', 
+        'stok_tersedia'
+        ];
     protected $useTimestamps = false;
 }

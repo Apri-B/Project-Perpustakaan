@@ -1,6 +1,17 @@
 <?= $this->extend('layouts/main') ?>
 <?= $this->section('content') ?>
-<?php $input = 'mt-1 block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 font-normal'; ?>
+<?php
+/** @var string $q */
+/** @var string $kategori */
+/** @var string $status */
+/** @var string $urut */
+/** @var array<int, array{id: int, nama: string}> $daftarKategori */
+/** @var array<int, array<string, mixed>> $buku */
+/** @var int $total */
+/** @var int $halaman */
+/** @var int $jumlahHalaman */
+$input = 'mt-1 block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 font-normal';
+?>
 <div class="mx-auto max-w-[1248px] px-6 py-10">
   <h1 class="text-3xl font-bold">Katalog Buku</h1>
   <p class="text-sm text-zinc-500">Cari berdasarkan judul, penulis, atau ISBN, lalu saring menurut kategori dan status.</p>
@@ -8,7 +19,9 @@
     <label>Cari<input name="q" value="<?= esc($q, 'attr') ?>" placeholder="Judul, penulis, atau ISBN" class="<?= $input ?>"></label>
     <label>Kategori<select name="kategori" class="<?= $input ?>">
       <option value="">Semua kategori</option>
-      <?php foreach ($daftarKategori as $k): ?><option <?= $k === $kategori ? 'selected' : '' ?>><?= esc($k) ?></option><?php endforeach ?>
+      <?php foreach ($daftarKategori as $k): ?>
+        <option value="<?= $k['id'] ?>" <?= (string) $k['id'] === $kategori ? 'selected' : '' ?>><?= esc($k['nama']) ?></option>
+      <?php endforeach ?>
     </select></label>
     <label>Status<select name="status" class="<?= $input ?>">
       <option value="">Semua status</option>
@@ -18,6 +31,7 @@
     <label>Urutkan<select name="urut" class="<?= $input ?>">
       <option value="">Terbaru</option>
       <option value="judul" <?= $urut === 'judul' ? 'selected' : '' ?>>Judul A-Z</option>
+      <option value="terlama" <?= $urut === 'terlama' ? 'selected' : '' ?>>Terlama</option>
     </select></label>
     <div class="flex gap-3">
       <button class="rounded-md bg-zinc-900 px-4 py-2 text-white">Terapkan</button>

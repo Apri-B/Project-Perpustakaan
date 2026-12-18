@@ -1,6 +1,7 @@
 <?= $this->extend('layouts/main') ?>
 <?= $this->section('content') ?>
 <?php
+/** @var array<string, int> $stat */
 /** @var array<int, array<string, mixed>> $terbaru */
 /** @var array<int, array<string, mixed>> $populer */
 ?>
@@ -16,11 +17,11 @@
       </form>
     </div>
     <div class="grid grid-cols-3 gap-4">
-      <?php foreach (['Total buku' => '1.248', 'Anggota' => '312', 'Sedang dipinjam' => '87'] as $label => $angka): ?>
-        <div class="rounded-xl border border-zinc-200 bg-white p-4">
-          <p class="text-3xl font-bold"><?= $angka ?></p>
-          <p class="text-sm text-zinc-500"><?= $label ?></p>
-        </div>
+  <?php foreach ($stat as $label => $angka): ?>
+     <div class="rounded-xl border border-zinc-200 bg-white p-4">
+     <p class="text-3xl font-bold"><?= number_format($angka, 0, ',', '.') ?></p>
+     <p class="text-sm text-zinc-500"><?= $label ?></p>
+  </div>
       <?php endforeach ?>
       <div class="col-span-3 rounded-xl border border-zinc-200 bg-white p-4 text-sm">
         <p class="font-semibold">Aturan singkat</p>

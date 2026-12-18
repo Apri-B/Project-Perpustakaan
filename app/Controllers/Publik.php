@@ -4,80 +4,98 @@ namespace App\Controllers;
 
 use App\Libraries\DataBuku;
 use CodeIgniter\Exceptions\PageNotFoundException;
+use App\Models\BookModel;
+use App\Models\CategoryModel;
 
 class Publik extends BaseController
 {
     public function beranda()
     {
+        $db = db_connect();
+        $stat = [
+            'Total buku'      => $db->table('books')->countAllResults(),
+            'Anggota'         => $db->table('users')->where('role', 'anggota')->countAllResults(),
+            'Sedang dipinjam' => $db->table('loans')->where('tgl_kembali', null)->countAllResults(),
+        ];
+
         $buku = DataBuku::semua();
 
         return view('home', [
+            'stat'    => $stat,
             'terbaru' => array_slice($buku, 0, 4),
             'populer' => array_slice($buku, 4, 4),
         ]);
     }
 
     public function katalog()
+{
+    $model = new BookModel();
+
+    $q        = trim((string) $this->request->getGet('q'));
+    $kategori = (string) $this->request->getGet('kategori');
+    $status   = (string) $this->request->getGet('status');
+    $urut     = (string) $this->request->getGet('urut');
+
+    // alias supaya cocok dengan book_card: kategori, stok, total
+    $model->select('books.*, categories.nama AS kategori, books.stok_tersedia AS stok, books.stok_total AS total')
+          ->join('categories', 'categories.id = books.category_id');
+
+    if ($q !== '') {
+        $model->groupStart()
+                ->like('books.judul', $q)
+                ->orLike('books.penulis', $q)
+                ->orLike('books.isbn', $q)
+              ->groupEnd();
+    }
+    if ($kategori !== '') {
+        $model->where('books.category_id', $kategori);
+    }
+    if ($status === 'tersedia') {
+        $model->where('books.stok_tersedia >', 0);
+    } elseif ($status === 'habis') {
+        $model->where('books.stok_tersedia', 0);
+    }
+
+    match ($urut) {
+        'judul'  => $model->orderBy('books.judul', 'ASC'),
+        'terlama' => $model->orderBy('books.id', 'ASC'),
+        default  => $model->orderBy('books.id', 'DESC'),
+    };
+
+    $buku = $model->paginate(8);
+
+    return view('books/index', [
+        'buku'           => $buku,
+        'total'          => $model->pager->getTotal(),
+        'daftarKategori' => (new CategoryModel())->findAll(),
+        'q' => $q, 'kategori' => $kategori, 'status' => $status, 'urut' => $urut,
+        'halaman'        => $model->pager->getCurrentPage(),
+        'jumlahHalaman'  => max(1, $model->pager->getPageCount()),
+    ]);
+}
+
+    public function detail(int $id)
     {
-        $semua = DataBuku::semua();
-        $q = trim((string) $this->request->getGet('q'));
-        $kategori = (string) $this->request->getGet('kategori');
-        $status = (string) $this->request->getGet('status');
-        $urut = (string) $this->request->getGet('urut');
+        $model = new BookModel();
+        $b = $model
+            ->select('books.*, categories.nama AS kategori, books.stok_tersedia AS stok, books.stok_total AS total')
+            ->join('categories', 'categories.id = books.category_id')
+            ->find($id);
 
-        $hasil = array_values(array_filter($semua, static function ($b) use ($q, $kategori, $status) {
-            if ($q !== '' && stripos($b['judul'] . ' ' . $b['penulis'] . ' ' . $b['isbn'], $q) === false) {
-                return false;
-            }
-            if ($kategori !== '' && $b['kategori'] !== $kategori) {
-                return false;
-            }
-            if ($status === 'tersedia') {
-                return $b['stok'] > 0;
-            }
-
-            return $status !== 'habis' || $b['stok'] === 0;
-        }));
-
-        if ($urut === 'judul') {
-            usort($hasil, static fn ($a, $b) => strcmp($a['judul'], $b['judul']));
+        if ($b === null) {
+            throw PageNotFoundException::forPageNotFound();
         }
 
-        $jumlahHalaman = max(1, (int) ceil(count($hasil) / 8));
-        $halaman = min($jumlahHalaman, max(1, (int) $this->request->getGet('page')));
+        $terkait = $model
+            ->select('books.*, categories.nama AS kategori, books.stok_tersedia AS stok, books.stok_total AS total')
+            ->join('categories', 'categories.id = books.category_id')
+            ->where('books.id !=', $id)
+            ->orderBy('books.id', 'DESC')
+            ->findAll(4);
 
-        return view('books/index', [
-            'buku' => array_slice($hasil, ($halaman - 1) * 8, 8),
-            'total' => count($semua),
-            'daftarKategori' => array_unique(array_column($semua, 'kategori')),
-            'q' => $q,
-            'kategori' => $kategori,
-            'status' => $status,
-            'urut' => $urut,
-            'halaman' => $halaman,
-            'jumlahHalaman' => $jumlahHalaman,
+        return view('books/show', [
+            'b'       => $b,
+            'terkait' => $terkait,
         ]);
-    }
-
-    public function detail($id)
-    {
-        $semua = DataBuku::semua();
-        foreach ($semua as $b) {
-            if ($b['id'] === (int) $id) {
-                $lain = array_filter($semua, static fn ($x) => $x['id'] !== $b['id']);
-
-                return view('books/show', [
-                    'b' => $b,
-                    'terkait' => array_slice($lain, 0, 4),
-                ]);
-            }
-        }
-
-        throw PageNotFoundException::forPageNotFound();
-    }
-
-    public function ditolak()
-    {
-        return $this->response->setStatusCode(403)->setBody(view('errors/403'));
     }
 }
