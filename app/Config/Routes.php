@@ -26,7 +26,13 @@ $routes->group('admin', ['filter' => 'admin'], static function ($routes) {
     $routes->get('buku/(:num)/edit', 'Admin::editBook/$1');
     $routes->post('buku/(:num)/update', 'Admin::updateBook/$1');
     $routes->post('buku/(:num)/hapus', 'Admin::deleteBook/$1');
+    $routes->get('kategori', 'Admin::categories');
+    $routes->post('kategori', 'Admin::createCategory');
+    $routes->post('kategori/(:num)/update', 'Admin::updateCategory/$1');
+    $routes->post('kategori/(:num)/hapus', 'Admin::deleteCategory/$1');
     $routes->get('pengguna', 'Admin::users');
+    $routes->get('pengguna/tambah', 'Admin::newUser');
+    $routes->post('pengguna', 'Admin::createUser');
     $routes->post('pengguna/(:num)/role', 'Admin::updateUserRole/$1');
     $routes->post('pengguna/(:num)/hapus', 'Admin::deleteUser/$1');
     $routes->get('peminjaman', 'Admin::loans');

@@ -20,6 +20,24 @@ class Admin extends BaseController
     public function index()
     {
         $db = db_connect();
+        $recentLoans = $db->table('loans')
+            ->select('loans.id, loans.tgl_pinjam, loans.jatuh_tempo, loans.tgl_kembali, users.nama AS nama_anggota, books.judul')
+            ->join('users', 'users.id = loans.user_id')
+            ->join('books', 'books.id = loans.book_id')
+            ->orderBy('loans.tgl_pinjam', 'DESC')
+            ->orderBy('loans.id', 'DESC')
+            ->limit(5)
+            ->get()
+            ->getResultArray();
+        $popularBooks = $db->table('loans')
+            ->select('books.id, books.judul, COUNT(loans.id) AS jumlah_pinjam')
+            ->join('books', 'books.id = loans.book_id')
+            ->groupBy('books.id, books.judul')
+            ->orderBy('jumlah_pinjam', 'DESC')
+            ->orderBy('books.judul', 'ASC')
+            ->limit(4)
+            ->get()
+            ->getResultArray();
 
         return view('admin/dashboard', [
             'books' => $db->table('books')->countAllResults(),
@@ -29,22 +47,139 @@ class Admin extends BaseController
                 ->where('tgl_kembali', null)
                 ->where('jatuh_tempo <', date('Y-m-d'))
                 ->countAllResults(),
+            'recentLoans' => $recentLoans,
+            'popularBooks' => $popularBooks,
         ]);
     }
 
     public function books()
     {
-        $books = model(BookModel::class)
+        $query = model(BookModel::class)
             ->select('books.*, categories.nama AS kategori')
-            ->join('categories', 'categories.id = books.category_id')
-            ->orderBy('books.judul', 'ASC')
-            ->findAll();
+            ->join('categories', 'categories.id = books.category_id');
+        $search = trim((string) $this->request->getGet('q'));
+        $categoryId = (string) $this->request->getGet('kategori');
+        $stock = (string) $this->request->getGet('stok');
+
+        if ($search !== '') {
+            $query->groupStart()
+                ->like('books.judul', $search)
+                ->orLike('books.penulis', $search)
+                ->orLike('books.isbn', $search)
+            ->groupEnd();
+        }
+        if (ctype_digit($categoryId) && $categoryId !== '0') {
+            $query->where('books.category_id', (int) $categoryId);
+        }
+        if ($stock === 'tersedia') {
+            $query->where('books.stok_tersedia >', 0);
+        } elseif ($stock === 'habis') {
+            $query->where('books.stok_tersedia', 0);
+        } else {
+            $stock = '';
+        }
+        $books = $query->orderBy('books.judul', 'ASC')->findAll();
+
+        $loanCounts = db_connect()->table('loans')
+            ->select('book_id, COUNT(*) AS loan_count, SUM(CASE WHEN tgl_kembali IS NULL THEN 1 ELSE 0 END) AS active_count')
+            ->groupBy('book_id')
+            ->get()
+            ->getResultArray();
+        $loanCountsByBook = array_column($loanCounts, null, 'book_id');
+        foreach ($books as &$book) {
+            $book['peminjaman_aktif'] = (int) ($loanCountsByBook[$book['id']]['active_count'] ?? 0);
+            $book['jumlah_riwayat'] = (int) ($loanCountsByBook[$book['id']]['loan_count'] ?? 0);
+        }
+        unset($book);
 
         return view('admin/books', [
             'books' => $books,
+            'categories' => model(CategoryModel::class)->orderBy('nama', 'ASC')->findAll(),
+            'filters' => ['q' => $search, 'kategori' => $categoryId, 'stok' => $stock],
             'success' => session('success'),
             'error' => session('error'),
         ]);
+    }
+
+    public function categories()
+    {
+        $categories = db_connect()->table('categories')
+            ->select('categories.id, categories.nama, COUNT(books.id) AS jumlah_buku')
+            ->join('books', 'books.category_id = categories.id', 'left')
+            ->groupBy('categories.id, categories.nama')
+            ->orderBy('categories.nama', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        return view('admin/categories', [
+            'categories' => $categories,
+            'success' => session('success'),
+            'error' => session('error'),
+            'errors' => session('errors') ?? [],
+        ]);
+    }
+
+    public function createCategory()
+    {
+        $name = trim((string) $this->request->getPost('nama'));
+        if ($name === '') {
+            return redirect()->to(site_url('admin/kategori'))
+                ->withInput()
+                ->with('errors', ['nama' => 'Nama kategori wajib diisi.']);
+        }
+        if (! $this->validate(['nama' => 'required|max_length[100]'])) {
+            return redirect()->to(site_url('admin/kategori'))
+                ->withInput()
+                ->with('errors', $this->validator->getErrors());
+        }
+
+        if (! model(CategoryModel::class)->insert(['nama' => $name])) {
+            return redirect()->to(site_url('admin/kategori'))->with('error', 'Kategori gagal disimpan.');
+        }
+
+        return redirect()->to(site_url('admin/kategori'))->with('success', 'Kategori berhasil ditambahkan.');
+    }
+
+    public function updateCategory(int $id)
+    {
+        $name = trim((string) $this->request->getPost('nama'));
+        if ($name === '') {
+            return redirect()->to(site_url('admin/kategori'))
+                ->withInput()
+                ->with('errors', ['nama' => 'Nama kategori wajib diisi.']);
+        }
+        if (! $this->validate(['nama' => 'required|max_length[100]'])) {
+            return redirect()->to(site_url('admin/kategori'))
+                ->withInput()
+                ->with('errors', $this->validator->getErrors());
+        }
+
+        $categories = model(CategoryModel::class);
+        if ($categories->find($id) === null) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+        if (! $categories->update($id, ['nama' => $name])) {
+            return redirect()->to(site_url('admin/kategori'))->with('error', 'Kategori gagal diperbarui.');
+        }
+
+        return redirect()->to(site_url('admin/kategori'))->with('success', 'Kategori berhasil diperbarui.');
+    }
+
+    public function deleteCategory(int $id)
+    {
+        $categories = model(CategoryModel::class);
+        if ($categories->find($id) === null) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+        if (db_connect()->table('books')->where('category_id', $id)->countAllResults() > 0) {
+            return redirect()->to(site_url('admin/kategori'))
+                ->with('error', 'Kategori tidak dapat dihapus karena masih digunakan oleh buku.');
+        }
+        if (! $categories->delete($id)) {
+            return redirect()->to(site_url('admin/kategori'))->with('error', 'Kategori gagal dihapus.');
+        }
+
+        return redirect()->to(site_url('admin/kategori'))->with('success', 'Kategori berhasil dihapus.');
     }
 
     public function newBook()
@@ -158,17 +293,75 @@ class Admin extends BaseController
 
     public function users()
     {
-        $users = db_connect()->table('users')
-            ->select('id, nama, email, no_hp, alamat, role, created_at')
-            ->orderBy('nama', 'ASC')
-            ->get()
-            ->getResultArray();
+        $query = db_connect()->table('users')
+            ->select('users.id, users.nama, users.email, users.no_hp, users.alamat, users.role, users.created_at')
+            ->select('(SELECT COUNT(*) FROM loans WHERE loans.user_id = users.id AND loans.tgl_kembali IS NULL) AS peminjaman_aktif', false)
+            ->select('(SELECT COUNT(*) FROM loans WHERE loans.user_id = users.id) AS jumlah_riwayat', false);
+        $search = trim((string) $this->request->getGet('q'));
+        if ($search !== '') {
+            $query->groupStart()->like('users.nama', $search)->orLike('users.email', $search)->groupEnd();
+        }
+        $users = $query->orderBy('users.nama', 'ASC')->get()->getResultArray();
 
         return view('admin/users', [
             'users' => $users,
+            'search' => $search,
             'success' => session('success'),
             'error' => session('error'),
         ]);
+    }
+
+    public function newUser()
+    {
+        return view('admin/user-form', [
+            'errors' => session('errors') ?? [],
+            'error' => session('error'),
+        ]);
+    }
+
+    public function createUser()
+    {
+        $rules = [
+            'nama' => 'required|min_length[3]|max_length[100]',
+            'email' => 'required|valid_email|max_length[150]|is_unique[users.email]',
+            'no_hp' => 'required|numeric|max_length[20]',
+            'alamat' => 'required',
+            'password' => 'required|min_length[8]',
+            'password_confirm' => 'required|matches[password]',
+        ];
+        $messages = [
+            'email' => [
+                'is_unique' => 'Email sudah terdaftar.',
+            ],
+            'password_confirm' => [
+                'matches' => 'Konfirmasi password tidak cocok.',
+            ],
+        ];
+
+        if (! $this->validate($rules, $messages)) {
+            return redirect()->to(site_url('admin/pengguna/tambah'))
+                ->withInput()
+                ->with('errors', $this->validator->getErrors());
+        }
+
+        $userModel = new UserModel();
+        $inserted = $userModel->insert([
+            'nama' => trim((string) $this->request->getPost('nama')),
+            'email' => strtolower(trim((string) $this->request->getPost('email'))),
+            'no_hp' => trim((string) $this->request->getPost('no_hp')),
+            'alamat' => trim((string) $this->request->getPost('alamat')),
+            'password' => password_hash((string) $this->request->getPost('password'), PASSWORD_DEFAULT),
+            'role' => 'anggota',
+            'created_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        if ($inserted === false) {
+            return redirect()->to(site_url('admin/pengguna/tambah'))
+                ->withInput()
+                ->with('error', 'Pengguna gagal ditambahkan.');
+        }
+
+        return redirect()->to(site_url('admin/pengguna'))->with('success', 'Anggota berhasil ditambahkan.');
     }
 
     public function updateUserRole(int $id)
@@ -234,6 +427,7 @@ class Admin extends BaseController
             ->select('loans.*, users.nama AS nama_anggota, users.email, books.judul')
             ->join('users', 'users.id = loans.user_id')
             ->join('books', 'books.id = loans.book_id');
+        $search = trim((string) $this->request->getGet('q'));
 
         if ($status === 'aktif') {
             $builder->where('loans.tgl_kembali', null);
@@ -241,6 +435,12 @@ class Admin extends BaseController
             $builder->where('loans.tgl_kembali IS NOT NULL', null, false);
         } else {
             $status = 'semua';
+        }
+        if ($search !== '') {
+            $builder->groupStart()
+                ->like('users.nama', $search)
+                ->orLike('books.judul', $search)
+            ->groupEnd();
         }
 
         $loans = $builder->orderBy('loans.tgl_pinjam', 'DESC')->get()->getResultArray();
@@ -257,6 +457,7 @@ class Admin extends BaseController
         return view('admin/loans', [
             'loans' => $loans,
             'status' => $status,
+            'search' => $search,
             'success' => session('success'),
             'error' => session('error'),
         ]);
@@ -449,9 +650,10 @@ class Admin extends BaseController
         $start = $month . '-01';
         $end = (new \DateTimeImmutable($start))->modify('+1 month')->format('Y-m-d');
         $builder = db_connect()->table('loans')
-            ->select('loans.*, users.nama AS nama_anggota, users.email, books.judul')
+            ->select('loans.*, users.nama AS nama_anggota, users.email, books.judul, categories.nama AS kategori')
             ->join('users', 'users.id = loans.user_id')
             ->join('books', 'books.id = loans.book_id')
+            ->join('categories', 'categories.id = books.category_id')
             ->groupStart()
                 ->groupStart()
                     ->where('loans.tgl_pinjam >=', $start)
@@ -469,10 +671,18 @@ class Admin extends BaseController
             'pinjaman' => 0,
             'pengembalian' => 0,
             'denda' => 0,
+            'aktif' => 0,
+            'terlambat' => 0,
         ];
 
         foreach ($loans as &$loan) {
             $loan['denda'] = LoanFine::recordedAmount($loan);
+            if ($loan['tgl_kembali'] === null) {
+                $summary['aktif']++;
+            }
+            if (LoanFine::lateDays($loan['jatuh_tempo'], $loan['tgl_kembali'] ?? date('Y-m-d')) > 0) {
+                $summary['terlambat']++;
+            }
 
             if ($loan['tgl_pinjam'] >= $start && $loan['tgl_pinjam'] < $end) {
                 $summary['pinjaman']++;
@@ -489,6 +699,32 @@ class Admin extends BaseController
             'month' => $month,
             'loans' => $loans,
             'summary' => $summary,
+            'categories' => $this->monthlyCategories($loans),
         ];
+    }
+
+    private function monthlyCategories(array $loans): array
+    {
+        if ($loans === []) {
+            return [];
+        }
+
+        $counts = [];
+        foreach ($loans as $loan) {
+            $counts[$loan['kategori']] = ($counts[$loan['kategori']] ?? 0) + 1;
+        }
+        arsort($counts);
+        $total = array_sum($counts);
+
+        $categories = [];
+        foreach ($counts as $name => $count) {
+            $categories[] = [
+                'nama' => $name,
+                'jumlah' => $count,
+                'persentase' => $total === 0 ? 0 : (int) round($count / $total * 100),
+            ];
+        }
+
+        return $categories;
     }
 }

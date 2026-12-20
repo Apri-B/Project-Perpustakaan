@@ -27,6 +27,7 @@ class Auth extends BaseController
         session()->set([
             'user_id' => $akun['id'],
             'nama'    => $akun['nama'],
+            'email'   => $akun['email'],
             'role'    => $akun['role'],
         ]);
 
