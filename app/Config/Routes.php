@@ -26,6 +26,7 @@ $routes->group('member', ['filter' => ['auth', 'member']], static function ($rou
     // Peminjaman
     $routes->get('peminjaman/aktif', 'Member::activeLoans');
     $routes->get('peminjaman/riwayat', 'Member::historyLoans');
+    $routes->post('peminjaman/pinjam/(:num)', 'Loans::store/$1');
 
     // Proses pengembalian buku
     $routes->post('peminjaman/kembalikan/(:num)', 'Member::returnBook/$1');

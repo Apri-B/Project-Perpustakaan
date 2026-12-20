@@ -26,7 +26,10 @@
         <?php if (! session('user_id')): ?>
           <a href="<?= site_url('login') ?>" class="rounded-md bg-zinc-900 px-4 py-2 text-white">Pinjam Buku</a>
         <?php elseif ($b['stok'] > 0): ?>
-          <button type="button" class="rounded-md bg-zinc-900 px-4 py-2 text-white">Pinjam Buku</button>
+          <form action="<?= site_url('member/peminjaman/pinjam/' . $b['id']) ?>" method="post">
+            <?= csrf_field() ?>
+            <button type="submit" class="rounded-md bg-zinc-900 px-4 py-2 text-white">Pinjam Buku</button>
+          </form>
         <?php endif ?>
         <a href="<?= site_url('katalog') ?>" class="rounded-md border border-zinc-300 px-4 py-2">Kembali ke Katalog</a>
       </div>
