@@ -1,0 +1,4 @@
+Salin isi folder ini ke folder proyek (c:\xampp\htdocs\ci4-Perpustakaan), pilih timpa.
+Lalu jalankan di folder proyek:
+  composer install
+Cek kolom denda di tabel loans (lihat panduan). app/Views/books/show.php milikmu TIDAK ditimpa.

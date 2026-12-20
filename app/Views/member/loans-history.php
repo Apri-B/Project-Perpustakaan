@@ -124,6 +124,7 @@
                         <th>Tanggal Pinjam</th>
                         <th>Jatuh Tempo</th>
                         <th>Tanggal Kembali</th>
+                        <th>Denda</th>
                         <th>Status</th>
                     </tr>
                 </thead>
@@ -144,6 +145,8 @@
                             <td><?= esc($loan['jatuh_tempo']) ?></td>
 
                             <td><?= esc($loan['tgl_kembali']) ?></td>
+
+                            <td>Rp<?= number_format((int) $loan['denda'], 0, ',', '.') ?></td>
 
                             <td>
                                 <span class="returned-badge">

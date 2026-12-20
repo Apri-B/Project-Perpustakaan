@@ -5,6 +5,7 @@
   <a href="<?= site_url('/') ?>" class="flex items-center gap-2 text-base font-semibold"><span class="flex size-7 items-center justify-center rounded-md bg-zinc-900 text-sm text-white">P</span>Perpustakaan Digital</a>
   <h1 class="mt-5 text-3xl font-bold">Daftar Anggota</h1>
   <p class="text-zinc-500">Buat akun untuk mulai meminjam buku.</p>
+  <?php if (session('gagal')): ?><p class="mt-4 rounded-lg bg-red-50 p-3 text-red-700"><?= esc(session('gagal')) ?></p><?php endif ?>
   <?php if ($errors): ?>
     <div class="mt-4 rounded-lg bg-red-50 p-3 text-red-700">
       <p class="font-semibold">Periksa kembali isian Anda:</p>

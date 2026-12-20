@@ -250,9 +250,7 @@ class Admin extends BaseController
                 $loan['jatuh_tempo'],
                 $loan['tgl_kembali'] ?? date('Y-m-d'),
             );
-            $loan['denda_tampil'] = $loan['tgl_kembali'] === null
-                ? LoanFine::amount($loan['jatuh_tempo'])
-                : (int) $loan['denda'];
+            $loan['denda_tampil'] = LoanFine::recordedAmount($loan);
         }
         unset($loan);
 
@@ -474,13 +472,15 @@ class Admin extends BaseController
         ];
 
         foreach ($loans as &$loan) {
+            $loan['denda'] = LoanFine::recordedAmount($loan);
+
             if ($loan['tgl_pinjam'] >= $start && $loan['tgl_pinjam'] < $end) {
                 $summary['pinjaman']++;
             }
 
             if ($loan['tgl_kembali'] !== null && $loan['tgl_kembali'] >= $start && $loan['tgl_kembali'] < $end) {
                 $summary['pengembalian']++;
-                $summary['denda'] += (int) $loan['denda'];
+                $summary['denda'] += $loan['denda'];
             }
         }
         unset($loan);

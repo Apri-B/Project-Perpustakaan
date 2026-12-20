@@ -17,6 +17,25 @@ $routes->get('daftar', 'Auth::daftar');
 $routes->post('daftar', 'Auth::simpan');
 $routes->post('logout', 'Auth::logout');
 
+// Halaman Admin
+$routes->group('admin', ['filter' => 'admin'], static function ($routes) {
+    $routes->get('/', 'Admin::index');
+    $routes->get('buku', 'Admin::books');
+    $routes->get('buku/tambah', 'Admin::newBook');
+    $routes->post('buku', 'Admin::createBook');
+    $routes->get('buku/(:num)/edit', 'Admin::editBook/$1');
+    $routes->post('buku/(:num)/update', 'Admin::updateBook/$1');
+    $routes->post('buku/(:num)/hapus', 'Admin::deleteBook/$1');
+    $routes->get('pengguna', 'Admin::users');
+    $routes->post('pengguna/(:num)/role', 'Admin::updateUserRole/$1');
+    $routes->post('pengguna/(:num)/hapus', 'Admin::deleteUser/$1');
+    $routes->get('peminjaman', 'Admin::loans');
+    $routes->post('peminjaman/(:num)/kembalikan', 'Admin::returnLoan/$1');
+    $routes->get('laporan', 'Admin::reports');
+    $routes->get('laporan/excel', 'Admin::exportExcel');
+    $routes->get('laporan/pdf', 'Admin::exportPdf');
+});
+
 // Halaman Anggota
 $routes->group('member', ['filter' => ['auth', 'member']], static function ($routes) {
 

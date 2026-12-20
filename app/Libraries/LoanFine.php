@@ -24,4 +24,16 @@ final class LoanFine
     {
         return self::lateDays($dueDate, $asOfDate) * self::RATE_PER_DAY;
     }
+
+    public static function recordedAmount(array $loan): int
+    {
+        if (isset($loan['denda'])) {
+            return (int) $loan['denda'];
+        }
+
+        return self::amount(
+            (string) $loan['jatuh_tempo'],
+            $loan['tgl_kembali'] ?? null,
+        );
+    }
 }

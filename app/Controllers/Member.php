@@ -2,6 +2,9 @@
 
 namespace App\Controllers;
 
+use App\Libraries\LoanFine;
+use App\Libraries\LoanService;
+
 class Member extends BaseController
 {
     // DASHBOARD
@@ -50,6 +53,12 @@ class Member extends BaseController
             ->get()
             ->getResultArray();
 
+        foreach ($loans as &$loan) {
+            $loan['hari_terlambat'] = LoanFine::lateDays($loan['jatuh_tempo']);
+            $loan['denda_sementara'] = LoanFine::amount($loan['jatuh_tempo']);
+        }
+        unset($loan);
+
         return view('member/loans-active', [
             'title' => 'Peminjaman Saya',
             'active' => 'peminjaman',
@@ -72,6 +81,11 @@ class Member extends BaseController
             ->get()
             ->getResultArray();
 
+        foreach ($loans as &$loan) {
+            $loan['denda'] = LoanFine::recordedAmount($loan);
+        }
+        unset($loan);
+
         return view('member/loans-history', [
             'title' => 'Riwayat Peminjaman',
             'active' => 'riwayat',
@@ -83,45 +97,15 @@ class Member extends BaseController
     // MENGEMBALIKAN BUKU
     public function returnBook($id)
     {
-        $db = \Config\Database::connect();
-        $db->transBegin();
+        $fine = (new LoanService())->returnLoan((int) $id, (int) session()->get('user_id'));
 
-        $loan = $db->table('loans')
-            ->where('id', $id)
-            ->where('user_id', session()->get('user_id'))
-            ->where('tgl_kembali', null)
-            ->get()
-            ->getRowArray();
-
-        if (!$loan) {
-            $db->transRollback();
-
+        if ($fine === null) {
             return redirect()->to(site_url('member/peminjaman/aktif'))
                 ->with('error', 'Peminjaman tidak ditemukan.');
         }
 
-        $db->table('loans')
-            ->where('id', $id)
-            ->update([
-                'tgl_kembali' => date('Y-m-d')
-            ]);
-
-        $db->table('books')
-            ->where('id', $loan['book_id'])
-            ->set('stok_tersedia', 'stok_tersedia + 1', false)
-            ->update();
-
-        if ($db->transStatus() === false) {
-            $db->transRollback();
-
-            return redirect()->to(site_url('member/peminjaman/aktif'))
-                ->with('error', 'Pengembalian gagal.');
-        }
-
-        $db->transCommit();
-
         return redirect()->to(site_url('member/peminjaman/aktif'))
-            ->with('success', 'Buku berhasil dikembalikan.');
+            ->with('success', 'Buku berhasil dikembalikan. Denda: Rp' . number_format($fine, 0, ',', '.') . '.');
     }
 
     // PROFIL

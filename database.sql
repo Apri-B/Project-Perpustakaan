@@ -106,10 +106,3 @@ VALUES
    'Sinopsis belum diisi.', 'atomic-habits.png', 6, 5),
   (4, 'Filosofi Teras', 'Henry Manampiring', '9786020000018', 2018,
    'Sinopsis belum diisi.', 'filosofi-teras.png', 3, 2);
-   
-ALTER TABLE `loans`
-  ADD COLUMN `denda` INT(10) UNSIGNED NOT NULL DEFAULT 0;
-
-UPDATE `loans`
-SET `denda` = GREATEST(DATEDIFF(`tgl_kembali`, `jatuh_tempo`), 0) * 1500
-WHERE `tgl_kembali` IS NOT NULL;

@@ -10,7 +10,7 @@ class AdminFilter implements FilterInterface
 {
     public function before(RequestInterface $request, $arguments = null)
     {
-        if (session('role') !== 'admin') {
+        if (! session('user_id') || session('role') !== 'admin') {
             return service('response')->setStatusCode(403)->setBody(view('errors/403'));
         }
 

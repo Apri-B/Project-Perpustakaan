@@ -8,13 +8,39 @@
         Perpustakaan Digital
       </a>
 
-      <a href="<?= site_url('/') ?>" class="<?= url_is('/') ? 'font-medium' : 'text-zinc-500' ?>">
-        Beranda
-      </a>
+      <?php if (! session('user_id') || session('role') !== 'admin'): ?>
+        <a href="<?= site_url('/') ?>" class="<?= url_is('/') ? 'font-medium' : 'text-zinc-500' ?>">
+          Beranda
+        </a>
 
-      <a href="<?= site_url('katalog') ?>" class="<?= url_is('katalog*') || url_is('buku*') ? 'font-medium' : 'text-zinc-500' ?>">
-        Katalog
-      </a>
+        <a href="<?= site_url('katalog') ?>" class="<?= url_is('katalog*') || url_is('buku*') ? 'font-medium' : 'text-zinc-500' ?>">
+          Katalog
+        </a>
+      <?php endif ?>
+
+      <?php if (session('user_id') && session('role') === 'admin'): ?>
+
+        <a href="<?= site_url('admin') ?>" class="<?= url_is('admin') ? 'font-medium' : 'text-zinc-500' ?>">
+          Dashboard Admin
+        </a>
+
+        <a href="<?= site_url('admin/buku') ?>" class="<?= url_is('admin/buku*') ? 'font-medium' : 'text-zinc-500' ?>">
+          Kelola Buku
+        </a>
+
+        <a href="<?= site_url('admin/pengguna') ?>" class="<?= url_is('admin/pengguna*') ? 'font-medium' : 'text-zinc-500' ?>">
+          Kelola Pengguna
+        </a>
+
+        <a href="<?= site_url('admin/peminjaman') ?>" class="<?= url_is('admin/peminjaman*') ? 'font-medium' : 'text-zinc-500' ?>">
+          Peminjaman
+        </a>
+
+        <a href="<?= site_url('admin/laporan') ?>" class="<?= url_is('admin/laporan*') ? 'font-medium' : 'text-zinc-500' ?>">
+          Laporan
+        </a>
+
+      <?php endif ?>
 
       <?php if (session('user_id') && session('role') === 'anggota'): ?>
 

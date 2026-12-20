@@ -48,7 +48,7 @@
     .loan-table {
         width: 100%;
         border-collapse: collapse;
-        min-width: 750px;
+        min-width: 850px;
     }
 
     .loan-table th,
@@ -185,6 +185,7 @@
                         <th>Tanggal Pinjam</th>
                         <th>Jatuh Tempo</th>
                         <th>Status</th>
+                        <th>Perkiraan Denda</th>
                         <th>Aksi</th>
                     </tr>
                 </thead>
@@ -192,10 +193,6 @@
                 <tbody>
 
                     <?php foreach ($loans as $i => $loan): ?>
-
-                        <?php
-                            $terlambat = $loan['jatuh_tempo'] < date('Y-m-d');
-                        ?>
 
                         <tr>
 
@@ -216,9 +213,9 @@
                             </td>
 
                             <td>
-                                <?php if ($terlambat): ?>
+                                <?php if ($loan['hari_terlambat'] > 0): ?>
                                     <span class="loan-status late">
-                                        Terlambat
+                                        Terlambat <?= $loan['hari_terlambat'] ?> hari
                                     </span>
                                 <?php else: ?>
                                     <span class="loan-status active">
@@ -226,6 +223,8 @@
                                     </span>
                                 <?php endif ?>
                             </td>
+
+                            <td>Rp<?= number_format($loan['denda_sementara'], 0, ',', '.') ?></td>
 
                             <td>
                                 <form
@@ -258,6 +257,7 @@
         <strong>Informasi Peminjaman</strong>
         <p>Durasi peminjaman: 7 hari.</p>
         <p>Status terlambat muncul otomatis jika tanggal jatuh tempo sudah lewat.</p>
+        <p>Denda Rp1.500 per hari dihitung mulai sehari setelah tanggal jatuh tempo.</p>
     </div>
 
 </div>
