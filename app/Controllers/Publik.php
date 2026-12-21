@@ -2,7 +2,6 @@
 
 namespace App\Controllers;
 
-use App\Libraries\DataBuku;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use App\Models\BookModel;
 use App\Models\CategoryModel;
@@ -18,12 +17,26 @@ class Publik extends BaseController
             'Sedang dipinjam' => $db->table('loans')->where('tgl_kembali', null)->countAllResults(),
         ];
 
-        $buku = DataBuku::semua();
+        $kolomBuku = 'books.*, categories.nama AS kategori, books.stok_tersedia AS stok, books.stok_total AS total';
+        $terbaru = (new BookModel())
+            ->select($kolomBuku)
+            ->join('categories', 'categories.id = books.category_id')
+            ->orderBy('books.id', 'DESC')
+            ->findAll(4);
+        $populer = (new BookModel())
+            ->select($kolomBuku)
+            ->select('COUNT(loans.id) AS jumlah_pinjam')
+            ->join('categories', 'categories.id = books.category_id')
+            ->join('loans', 'loans.book_id = books.id', 'left')
+            ->groupBy('books.id')
+            ->orderBy('jumlah_pinjam', 'DESC')
+            ->orderBy('books.id', 'DESC')
+            ->findAll(4);
 
         return view('home', [
             'stat'    => $stat,
-            'terbaru' => array_slice($buku, 0, 4),
-            'populer' => array_slice($buku, 4, 4),
+            'terbaru' => $terbaru,
+            'populer' => $populer,
         ]);
     }
 
